@@ -99,6 +99,23 @@
       background: #f3e8ff;
       color: #9333ea;
     }
+    .tab-btn[data-tab="liveloc"].active .tab-pill {
+      background: #dbeafe;
+      color: #2563eb;
+    }
+    .friend-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      border: 2.5px solid #ffffff;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 11px;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.35);
+    }
     .leaflet-popup-content-wrapper {
       border-radius: 12px;
       box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
@@ -115,7 +132,7 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate">Info GBK Jakarta</h1>
-          <p class="text-[11px] text-slate-500 truncate">Antar Jemput · Lalu Lintas · Darurat</p>
+          <p class="text-[11px] text-slate-500 truncate">Antar Jemput · Live Loc · Lalu Lintas · Darurat</p>
         </div>
       </div>
 
@@ -154,6 +171,7 @@
           <!-- Compact Legend -->
           <div class="absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto z-[900] bg-white/95 backdrop-blur border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-md flex items-center gap-2.5 overflow-x-auto no-scrollbar text-[10px] font-semibold text-slate-700">
             <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span>Antar Jemput</span>
+            <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>Grup</span>
             <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2.5 h-1.5 rounded-full bg-emerald-500"></span>Lancar</span>
             <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2.5 h-1.5 rounded-full bg-amber-500"></span>Padat</span>
             <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2.5 h-1.5 rounded-full bg-red-600"></span>Macet</span>
@@ -239,25 +257,89 @@
         <div id="other-numbers-list" class="space-y-2"></div>
       </div>
     </section>
+    <!-- TAB 4: LIVE LOC (UP TO 5 ORANG) -->
+    <section id="panel-liveloc" class="hidden space-y-3">
+      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="users" class="w-4 h-4 text-blue-600"></i>
+              Live Loc Grup (Maks. 5 Orang)
+            </h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              Berbagi posisi antar teman di sekitar GBK lewat link WhatsApp atau titik manual agar tidak terpisah.
+            </p>
+          </div>
+          <span id="group-count-badge" class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">2/5</span>
+        </div>
+
+        <!-- Quick Group Actions -->
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-add-friend" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.98] transition">
+            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+            Tambah Orang
+          </button>
+          <button id="btn-share-group" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 active:scale-[0.98] transition">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+            Salin Link Grup
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-fit-group" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition">
+            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+            Lihat Semua di Peta
+          </button>
+          <button id="btn-share-wa" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+            <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+            Kirim ke WhatsApp
+          </button>
+        </div>
+
+        <!-- Import Friend Link / Coords -->
+        <div class="pt-2 border-t border-slate-100">
+          <label for="input-import-loc" class="block text-[11px] font-semibold text-slate-600 mb-1">Tempel Link Lokasi Teman atau Koordinat</label>
+          <div class="flex gap-1.5">
+            <input id="input-import-loc" type="text" placeholder="-6.2201, 106.8012 atau link #loc=..." class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button id="btn-import-loc" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border border-slate-200 transition">
+              Tambahkan
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Friend Cards List -->
+      <div id="friends-list" class="space-y-2"></div>
+
+      <p class="text-[11px] text-slate-500 px-1 leading-relaxed">
+        <strong>Catatan:</strong> Karena aplikasi berjalan sebagai 1 file HTML statis tanpa server, pembaruan lokasi teman dilakukan dengan saling mengirim tautan (WhatsApp/Salin Link). Tekan <strong>Ubah di Peta</strong> pada kartu teman untuk memindahkan posisinya.
+      </p>
+    </section>
   </main>
 
   <!-- Fixed Bottom Navigation (Mobile & Desktop friendly) -->
   <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]" aria-label="Menu utama">
-    <div class="max-w-3xl mx-auto grid grid-cols-3 h-16">
-      <button type="button" data-tab="pickup" class="tab-btn active flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500 transition">
-        <span class="tab-pill w-11 h-7 rounded-full flex items-center justify-center transition">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 h-16">
+      <button type="button" data-tab="pickup" class="tab-btn active flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-500 transition">
+        <span class="tab-pill w-10 h-7 rounded-full flex items-center justify-center transition">
           <i data-lucide="map-pin" class="w-4 h-4"></i>
         </span>
         Antar Jemput
       </button>
-      <button type="button" data-tab="traffic" class="tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500 transition">
-        <span class="tab-pill w-11 h-7 rounded-full flex items-center justify-center transition">
+      <button type="button" data-tab="liveloc" class="tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-500 transition">
+        <span class="tab-pill w-10 h-7 rounded-full flex items-center justify-center transition">
+          <i data-lucide="users" class="w-4 h-4"></i>
+        </span>
+        Live Loc
+      </button>
+      <button type="button" data-tab="traffic" class="tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-500 transition">
+        <span class="tab-pill w-10 h-7 rounded-full flex items-center justify-center transition">
           <i data-lucide="traffic-cone" class="w-4 h-4"></i>
         </span>
         Lalu Lintas
       </button>
-      <button type="button" data-tab="darurat" class="tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500 transition">
-        <span class="tab-pill w-11 h-7 rounded-full flex items-center justify-center transition">
+      <button type="button" data-tab="darurat" class="tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-500 transition">
+        <span class="tab-pill w-10 h-7 rounded-full flex items-center justify-center transition">
           <i data-lucide="phone" class="w-4 h-4"></i>
         </span>
         Darurat
@@ -274,6 +356,97 @@
       let userLoc = { lat: -6.154444, lng: 106.694722, label: "Kalideres, Jakbar" };
       let scenario = "event";
       let manualMode = false;
+      let placingFriendId = null;
+      const FRIEND_COLORS = ["#2563eb", "#ec4899", "#10b981", "#f59e0b", "#06b6d4"];
+      const MAX_FRIENDS = 5;
+      let friends = loadFriendsFromStorage() || [
+        { id: "p1", name: "Orang 1 (Anda)", lat: -6.220466, lng: 106.798243, color: FRIEND_COLORS[0], updatedAt: Date.now() },
+        { id: "p2", name: "Orang 2 (Teman)", lat: -6.22321, lng: 106.80191, color: FRIEND_COLORS[1], updatedAt: Date.now() }
+      ];
+
+      function loadFriendsFromStorage() {
+        try {
+          const raw = localStorage.getItem("gbk_liveloc_friends");
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) && parsed.length > 0 ? parsed.slice(0, MAX_FRIENDS) : null;
+        } catch (e) { return null; }
+      }
+      function saveFriendsToStorage() {
+        try { localStorage.setItem("gbk_liveloc_friends", JSON.stringify(friends)); } catch (e) {}
+      }
+      function formatDistance(km) {
+        if (km < 1) return `${Math.round(km * 1000)} m`;
+        return `${km.toFixed(2)} km`;
+      }
+      function bearingLabel(lat1, lng1, lat2, lng2) {
+        const dLng = (lng2 - lng1) * Math.PI / 180;
+        const y = Math.sin(dLng) * Math.cos(lat2 * Math.PI / 180);
+        const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+          Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos(dLng);
+        const brng = ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+        const dirs = ["Utara", "Timur Laut", "Timur", "Tenggara", "Selatan", "Barat Daya", "Barat", "Barat Laut"];
+        return dirs[Math.round(brng / 45) % 8];
+      }
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        }
+        fallbackCopy(text);
+        return Promise.resolve();
+      }
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+      function buildGroupShareUrl() {
+        const payload = friends.map((f) => [f.name, Number(f.lat.toFixed(6)), Number(f.lng.toFixed(6))]);
+        const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
+        return `${window.location.href.split("#")[0]}#group=${encoded}`;
+      }
+      function parseSharedHashOrText(rawText) {
+        const text = (rawText || "").trim();
+        if (!text) return null;
+        if (text.includes("#group=")) {
+          try {
+            const b64 = decodeURIComponent(text.split("#group=")[1].split("&")[0]);
+            const arr = JSON.parse(decodeURIComponent(escape(atob(b64))));
+            if (Array.isArray(arr) && arr.length > 0) {
+              return {
+                type: "group",
+                items: arr.slice(0, MAX_FRIENDS).map((row, idx) => ({
+                  id: `p${idx + 1}`,
+                  name: String(row[0] || `Orang ${idx + 1}`),
+                  lat: Number(row[1]),
+                  lng: Number(row[2]),
+                  color: FRIEND_COLORS[idx % FRIEND_COLORS.length],
+                  updatedAt: Date.now()
+                })).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lng))
+              };
+            }
+          } catch (e) {}
+        }
+        if (text.includes("#loc=")) {
+          try {
+            const b64 = decodeURIComponent(text.split("#loc=")[1].split("&")[0]);
+            const row = JSON.parse(decodeURIComponent(escape(atob(b64))));
+            if (Array.isArray(row) && Number.isFinite(Number(row[1])) && Number.isFinite(Number(row[2]))) {
+              return { type: "single", name: String(row[0] || "Teman"), lat: Number(row[1]), lng: Number(row[2]) };
+            }
+          } catch (e) {}
+        }
+        const m = text.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+        if (m) {
+          return { type: "single", name: `Orang ${friends.length + 1}`, lat: Number(m[1]), lng: Number(m[2]) };
+        }
+        return null;
+      }
 
       // 5 Titik Antar Jemput GBK (Terverifikasi)
       const PICKUP_POINTS = [
@@ -448,6 +621,8 @@
       const trafficLayer = L.layerGroup().addTo(map);
       const markerLayer = L.layerGroup().addTo(map);
       const routeLayer = L.layerGroup().addTo(map);
+      const friendsLayer = L.layerGroup().addTo(map);
+      const friendLinksLayer = L.layerGroup().addTo(map);
 
       // GBK Main Stadium marker
       L.marker(GBK_CENTER, {
@@ -468,6 +643,21 @@
       });
 
       map.on("click", (e) => {
+        if (placingFriendId) {
+          const target = friends.find((f) => f.id === placingFriendId);
+          if (target) {
+            target.lat = e.latlng.lat;
+            target.lng = e.latlng.lng;
+            target.updatedAt = Date.now();
+            if (target.id === friends[0].id) setUserLoc(target.lat, target.lng, target.name);
+            saveFriendsToStorage();
+            renderFriends();
+            showToast(`Lokasi ${target.name} diperbarui.`);
+          }
+          placingFriendId = null;
+          document.getElementById("leaflet-map").style.cursor = "";
+          return;
+        }
         if (!manualMode) return;
         setUserLoc(e.latlng.lat, e.latlng.lng, "Titik Manual");
         manualMode = false;
@@ -480,6 +670,13 @@
         userLoc = { lat, lng, label };
         userMarker.setLatLng([lat, lng]);
         document.getElementById("location-status").textContent = `${label} · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+        if (friends.length > 0) {
+          friends[0].lat = lat;
+          friends[0].lng = lng;
+          friends[0].updatedAt = Date.now();
+          saveFriendsToStorage();
+          renderFriends();
+        }
         renderPickupList();
       }
 
@@ -615,9 +812,207 @@
         `).join("");
       }
 
+      function renderFriends() {
+        friendsLayer.clearLayers();
+        friendLinksLayer.clearLayers();
+        const list = document.getElementById("friends-list");
+        const badge = document.getElementById("group-count-badge");
+        if (!list || !badge) return;
+        badge.textContent = `${friends.length}/${MAX_FRIENDS}`;
+        const addBtn = document.getElementById("btn-add-friend");
+        if (addBtn) {
+          addBtn.disabled = friends.length >= MAX_FRIENDS;
+          addBtn.classList.toggle("opacity-50", friends.length >= MAX_FRIENDS);
+        }
+
+        const anchor = friends[0];
+        list.innerHTML = "";
+
+        friends.forEach((f, idx) => {
+          const isMe = idx === 0;
+          const distKm = isMe ? 0 : calcKm(anchor.lat, anchor.lng, f.lat, f.lng);
+          const distText = isMe ? "Titik acuan Anda" : `${formatDistance(distKm)} · arah ${bearingLabel(anchor.lat, anchor.lng, f.lat, f.lng)}`;
+          const isFar = !isMe && distKm > 0.3;
+
+          // Draw dashed connector line from Orang 1 to each friend
+          if (!isMe) {
+            friendLinksLayer.addLayer(
+              L.polyline([[anchor.lat, anchor.lng], [f.lat, f.lng]], {
+                color: f.color,
+                weight: 2.5,
+                dashArray: "5, 7",
+                opacity: 0.85
+              }).bindTooltip(`${f.name}: ${formatDistance(distKm)}`, { sticky: true })
+            );
+          }
+
+          // Draggable pin on map
+          const marker = L.marker([f.lat, f.lng], {
+            icon: L.divIcon({
+              className: "",
+              html: `<div class="friend-pin" style="background:${f.color}">${idx + 1}</div>`,
+              iconSize: [30, 30],
+              iconAnchor: [15, 15]
+            }),
+            draggable: true,
+            zIndexOffset: isMe ? 900 : 750
+          }).bindPopup(`
+            <div class="text-xs min-w-[175px]">
+              <div class="font-bold text-slate-900">${f.name}</div>
+              <div class="text-slate-600 mt-0.5 mb-2">${distText}</div>
+              <a href="https://www.google.com/maps/dir/?api=1&origin=${anchor.lat},${anchor.lng}&destination=${f.lat},${f.lng}&travelmode=walking" target="_blank" rel="noopener noreferrer" class="inline-block px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold">Jalan ke ${f.name} →</a>
+            </div>
+          `);
+
+          marker.on("dragend", () => {
+            const p = marker.getLatLng();
+            f.lat = p.lat;
+            f.lng = p.lng;
+            f.updatedAt = Date.now();
+            if (isMe) {
+              userLoc = { lat: p.lat, lng: p.lng, label: f.name };
+              userMarker.setLatLng([p.lat, p.lng]);
+              document.getElementById("location-status").textContent = `${f.name} · ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`;
+            }
+            saveFriendsToStorage();
+            renderFriends();
+          });
+          friendsLayer.addLayer(marker);
+
+          // Card in Live Loc tab
+          const card = document.createElement("div");
+          card.className = "bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2";
+          const statusBadge = isMe
+            ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">Anda</span>'
+            : isFar
+              ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Jauh (${formatDistance(distKm)})</span>`
+              : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Dekat (${formatDistance(distKm)})</span>`;
+
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span class="w-8 h-8 rounded-full text-white font-bold text-xs flex items-center justify-center shrink-0" style="background:${f.color}">${idx + 1}</span>
+                <div class="min-w-0 flex-1">
+                  <input type="text" data-rename-id="${f.id}" value="${f.name.replace(/"/g, '&quot;')}" class="friend-name-input w-full text-xs font-bold text-slate-900 bg-transparent border-b border-transparent focus:border-blue-500 focus:outline-none truncate" />
+                  <div class="text-[11px] text-slate-500 truncate">${distText}</div>
+                </div>
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" data-action="place" data-id="${f.id}" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Ubah di Peta</button>
+              <button type="button" data-action="copy" data-id="${f.id}" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 transition">Salin Link</button>
+              ${!isMe ? `<a href="https://www.google.com/maps/dir/?api=1&origin=${anchor.lat},${anchor.lng}&destination=${f.lat},${f.lng}&travelmode=walking" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition">Arahkan</a>` : ""}
+              ${!isMe ? `<button type="button" data-action="remove" data-id="${f.id}" class="ml-auto text-[11px] font-semibold px-2 py-1.5 rounded-lg text-red-600 hover:bg-red-50 transition">Hapus</button>` : ""}
+            </div>
+          `;
+
+          card.querySelector(".friend-name-input").addEventListener("change", (ev) => {
+            f.name = ev.target.value.trim() || `Orang ${idx + 1}`;
+            saveFriendsToStorage();
+            renderFriends();
+          });
+          card.querySelectorAll("button[data-action]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const act = btn.dataset.action;
+              if (act === "place") {
+                placingFriendId = f.id;
+                switchTab("pickup");
+                document.getElementById("leaflet-map").style.cursor = "crosshair";
+                showToast(`Klik pada peta untuk menaruh posisi ${f.name}.`);
+              } else if (act === "copy") {
+                const payload = [f.name, Number(f.lat.toFixed(6)), Number(f.lng.toFixed(6))];
+                const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
+                const url = `${window.location.href.split("#")[0]}#loc=${encoded}`;
+                copyText(url).then(() => showToast(`Link lokasi ${f.name} disalin!`));
+              } else if (act === "remove") {
+                friends = friends.filter((x) => x.id !== f.id);
+                saveFriendsToStorage();
+                renderFriends();
+                showToast(`${f.name} dihapus dari grup.`);
+              }
+            });
+          });
+          list.appendChild(card);
+        });
+      }
+
+      document.getElementById("btn-add-friend").addEventListener("click", () => {
+        if (friends.length >= MAX_FRIENDS) {
+          showToast("Maksimal 5 orang dalam satu grup Live Loc.");
+          return;
+        }
+        const idx = friends.length;
+        const base = friends[0] || { lat: GBK_CENTER[0], lng: GBK_CENTER[1] };
+        const offset = 0.0014 * (idx % 2 === 0 ? 1 : -1);
+        friends.push({
+          id: `p_${Date.now()}`,
+          name: `Orang ${idx + 1}`,
+          lat: base.lat + offset,
+          lng: base.lng + 0.0011 * (idx > 2 ? -1 : 1),
+          color: FRIEND_COLORS[idx % FRIEND_COLORS.length],
+          updatedAt: Date.now()
+        });
+        saveFriendsToStorage();
+        renderFriends();
+        showToast(`Orang ${idx + 1} ditambahkan. Tekan Ubah di Peta untuk mengatur posisinya.`);
+      });
+
+      document.getElementById("btn-share-group").addEventListener("click", () => {
+        copyText(buildGroupShareUrl()).then(() => showToast("Link grup (semua titik) berhasil disalin!"));
+      });
+
+      document.getElementById("btn-share-wa").addEventListener("click", () => {
+        const url = buildGroupShareUrl();
+        const msg = `Pantau posisi grup kita (${friends.length} orang) di GBK lewat link ini:
+${url}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+      });
+
+      document.getElementById("btn-fit-group").addEventListener("click", () => {
+        if (friends.length === 0) return;
+        switchTab("pickup");
+        const bounds = L.latLngBounds(friends.map((f) => [f.lat, f.lng]));
+        map.fitBounds(bounds, { padding: [55, 55], maxZoom: 17 });
+      });
+
+      document.getElementById("btn-import-loc").addEventListener("click", () => {
+        const inp = document.getElementById("input-import-loc");
+        const parsed = parseSharedHashOrText(inp.value);
+        if (!parsed) {
+          showToast("Format tidak dikenali. Tempel link #loc= / #group= atau koordinat lat, lng.");
+          return;
+        }
+        if (parsed.type === "group") {
+          friends = parsed.items;
+          saveFriendsToStorage();
+          renderFriends();
+          showToast(`Berhasil memuat ${friends.length} orang dari link grup!`);
+        } else {
+          if (friends.length >= MAX_FRIENDS) {
+            showToast("Grup sudah penuh (maks. 5 orang). Hapus salah satu dulu.");
+            return;
+          }
+          const idx = friends.length;
+          friends.push({
+            id: `p_${Date.now()}`,
+            name: parsed.name,
+            lat: parsed.lat,
+            lng: parsed.lng,
+            color: FRIEND_COLORS[idx % FRIEND_COLORS.length],
+            updatedAt: Date.now()
+          });
+          saveFriendsToStorage();
+          renderFriends();
+          showToast(`${parsed.name} ditambahkan ke peta!`);
+        }
+        inp.value = "";
+      });
+
       // Tabs
       function switchTab(tab) {
         document.getElementById("panel-pickup").classList.toggle("hidden", tab !== "pickup");
+        document.getElementById("panel-liveloc").classList.toggle("hidden", tab !== "liveloc");
         document.getElementById("panel-traffic").classList.toggle("hidden", tab !== "traffic");
         document.getElementById("panel-darurat").classList.toggle("hidden", tab !== "darurat");
         document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -669,9 +1064,31 @@
         );
       });
 
-      // Boot
+      // Boot: load shared group/location from URL hash if present
+      if (window.location.hash && (window.location.hash.includes("#group=") || window.location.hash.includes("#loc="))) {
+        const imported = parseSharedHashOrText(window.location.hash);
+        if (imported) {
+          if (imported.type === "group") {
+            friends = imported.items;
+            saveFriendsToStorage();
+            setTimeout(() => showToast(`Memuat ${friends.length} titik teman dari link grup!`), 400);
+          } else if (friends.length < MAX_FRIENDS) {
+            friends.push({
+              id: `p_${Date.now()}`,
+              name: imported.name,
+              lat: imported.lat,
+              lng: imported.lng,
+              color: FRIEND_COLORS[friends.length % FRIEND_COLORS.length],
+              updatedAt: Date.now()
+            });
+            saveFriendsToStorage();
+            setTimeout(() => showToast(`${imported.name} ditambahkan dari link!`), 400);
+          }
+        }
+      }
       renderPickupMarkers();
       renderPickupList();
+      renderFriends();
       renderTraffic();
       renderEmergency();
       if (window.lucide) lucide.createIcons();
