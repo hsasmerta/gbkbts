@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>Peta Kepadatan Lalu Lintas GBK Jakarta</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    html, body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    #map-wrapper {
+      position: relative;
+      height: 620px;
+      width: 100%;
+    }
+    @media (max-width: 1023px) {
+      #map-wrapper {
+        height: 440px;
+      }
+    }
+    #leaflet-map, #google-map {
+      height: 100%;
+      width: 100%;
+      z-index: 10;
+    }
+    .user-pulse {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.55);
+      animation: pulse-ring 1.8s infinite;
+    }
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.55); }
+      70% { box-shadow: 0 0 0 14px rgba(37, 99, 235, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+    .gbk-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      background: #0f172a;
+      color: #ffffff;
+      border: 3px solid #38bdf8;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
+      font-weight: 700;
+      font-size: 11px;
+    }
+    .transit-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2px solid #0284c7;
+      color: #0284c7;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+      font-weight: 700;
+      font-size: 10px;
+    }
+    .mall-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: #7c3aed;
+      border: 2px solid #ffffff;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+      font-weight: 700;
+      font-size: 10px;
+    }
+    .pickup-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      background: #9333ea;
+      border: 2.5px solid #ffffff;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(147, 51, 234, 0.45);
+      font-weight: 800;
+      font-size: 9px;
+      letter-spacing: -0.02em;
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media (max-width: 1023px) {
+      #map-wrapper {
+        height: 54vh;
+        min-height: 330px;
+        max-height: 500px;
+      }
+      body {
+        padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+      }
+      .mobile-panel-hidden {
+        display: none !important;
+      }
+    }
+    .mobile-bottom-nav {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .mobile-tab-btn.active {
+      color: #0f172a;
+    }
+    .mobile-tab-btn.active .tab-icon-wrap {
+      background-color: #f1f5f9;
+      color: #2563eb;
+    }
+    .mobile-tab-btn[data-mobile-tab="pickup"].active .tab-icon-wrap {
+      background-color: #f3e8ff;
+      color: #9333ea;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-900 text-sky-400 flex items-center justify-center shrink-0">
+          <i data-lucide="map-pin" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm sm:text-lg font-bold tracking-tight text-slate-900 truncate">Lalu Lintas GBK</h1>
+            <span id="data-source-badge" class="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
+              Estimasi
+            </span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-500 truncate">Konser BTS Jakarta · SUGBK</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btn-detect-gps" type="button" class="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.98] transition shadow-sm min-h-[36px]" aria-label="Deteksi GPS">
+          <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Deteksi GPS</span>
+          <span class="sm:hidden">GPS</span>
+        </button>
+        <button id="btn-manual-pin" type="button" class="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition min-h-[36px]">
+          <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i>
+          Set Manual
+        </button>
+        <button id="btn-open-gmaps-modal" type="button" class="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition min-h-[36px]" aria-label="Google Maps API">
+          <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Google Maps API</span>
+          <span class="sm:hidden">API</span>
+        </button>
+        <a id="link-open-gmaps-live" href="https://www.google.com/maps/@-6.218611,106.8025,15z/data=!5m1!1e1" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition min-h-[36px]" aria-label="Buka Live Google Maps">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Live Google Maps</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-[1440px] w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 p-2.5 sm:p-4">
+    <!-- Left Sidebar -->
+    <aside id="sidebar-panel" class="lg:col-span-4 xl:col-span-3 flex flex-col gap-3 order-2 lg:order-1">
+      <!-- KPI Summary -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+          <div id="kpi-dest-title" class="text-[11px] font-medium text-slate-500 truncate">Jarak ke Tujuan</div>
+          <div id="kpi-distance" class="text-lg font-bold text-slate-900 mt-0.5">— km</div>
+          <div id="kpi-origin-label" class="text-[11px] text-slate-500 truncate mt-0.5">Kalideres, Jakbar</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+          <div class="text-[11px] font-medium text-slate-500">Status Kawasan</div>
+          <div id="kpi-status" class="text-lg font-bold text-amber-600 mt-0.5">Padat</div>
+          <div id="kpi-scenario-note" class="text-[11px] text-slate-500 truncate mt-0.5">Mode Event / Normal</div>
+        </div>
+      </div>
+
+      <!-- User Location & Route Planner Card -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>
+            Lokasi Saya & Rute
+          </h2>
+          <span id="location-mode-tag" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">Default</span>
+        </div>
+        <div class="flex items-center gap-2 mb-2">
+          <button id="btn-enable-location" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.98] transition shadow-sm">
+            <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+            Aktifkan Lokasi Saya
+          </button>
+          <button id="btn-toggle-watch" type="button" class="inline-flex items-center justify-center gap-1 text-xs font-semibold px-2.5 py-2 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition" title="Lacak lokasi secara realtime">
+            <i data-lucide="radio" class="w-3.5 h-3.5"></i>
+            <span id="watch-label">Lacak</span>
+          </button>
+        </div>
+        <div id="user-coords-text" class="text-[11px] font-mono text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+          <span id="coords-value">-6.154444, 106.694722</span>
+          <span id="gps-accuracy-text" class="text-[10px] text-slate-400"></span>
+        </div>
+
+        <div class="mt-3 pt-2.5 border-t border-slate-100">
+          <label for="select-destination" class="block text-[11px] font-bold text-slate-600 mb-1">Titik Tujuan Rute</label>
+          <select id="select-destination" class="w-full text-xs font-medium bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </select>
+
+          <div class="grid grid-cols-3 gap-1 mt-2" role="group" aria-label="Pilih moda perjalanan">
+            <button type="button" data-travel-mode="driving" class="travel-mode-btn px-2 py-1.5 rounded-lg text-[10px] font-semibold border transition">Mobil</button>
+            <button type="button" data-travel-mode="transit" class="travel-mode-btn px-2 py-1.5 rounded-lg text-[10px] font-semibold border transition">Transit</button>
+            <button type="button" data-travel-mode="walking" class="travel-mode-btn px-2 py-1.5 rounded-lg text-[10px] font-semibold border transition">Jalan Kaki</button>
+          </div>
+
+          <div id="route-eta-box" class="mt-2 px-2.5 py-1.5 rounded-lg bg-blue-50/70 border border-blue-100 text-[11px] text-blue-900 flex items-center justify-between">
+            <span>Estimasi jarak lurus</span>
+            <strong id="route-eta-text">—</strong>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 mt-2.5">
+          <button id="btn-fit-route" type="button" class="text-xs font-semibold px-2.5 py-2 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition">
+            Lihat di Peta
+          </button>
+          <a id="link-gmaps-dir" href="https://www.google.com/maps/dir/?api=1&origin=-6.154444,106.694722&destination=-6.218611,106.8025&travelmode=driving" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold px-2.5 py-2 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition text-center">
+            Arahkan (GMap)
+          </a>
+        </div>
+        <button id="btn-location-help" type="button" class="mt-2 text-[11px] text-slate-500 hover:text-blue-600 underline text-left">
+          Cara mengizinkan akses lokasi / Google Location?
+        </button>
+      </div>
+
+      <!-- Scenario Selector -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Skenario Kepadatan</h2>
+          <span class="text-[10px] text-slate-400">Estimasi</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Pilih skenario lalu lintas">
+          <button type="button" data-scenario="normal" class="scenario-btn px-2 py-2 rounded-lg text-[11px] font-semibold border transition text-center">
+            Normal
+          </button>
+          <button type="button" data-scenario="rush" class="scenario-btn px-2 py-2 rounded-lg text-[11px] font-semibold border transition text-center">
+            Jam Sibuk
+          </button>
+          <button type="button" data-scenario="event" class="scenario-btn px-2 py-2 rounded-lg text-[11px] font-semibold border transition text-center">
+            Event GBK
+          </button>
+        </div>
+        <p id="scenario-description" class="text-[11px] text-slate-500 mt-2 leading-relaxed"></p>
+      </div>
+
+      <!-- Corridor List -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex-1 flex flex-col min-h-[240px]">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Koridor Utama GBK</h2>
+          <span id="corridor-count" class="text-[11px] font-semibold text-slate-500">6 ruas</span>
+        </div>
+        <div id="corridor-list" class="space-y-2 overflow-y-auto max-h-[300px] pr-1"></div>
+      </div>
+    </aside>
+
+    <!-- Map Section -->
+    <section id="map-section" class="lg:col-span-8 xl:col-span-9 flex flex-col gap-2.5 sm:gap-3 order-1 lg:order-2">
+      <!-- Map Toolbar -->
+      <div id="map-toolbar" class="bg-white border border-slate-200 rounded-xl px-2.5 sm:px-3.5 py-2 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button type="button" data-basemap="street" class="basemap-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border transition">
+            Jalan
+          </button>
+          <button type="button" data-basemap="satellite" class="basemap-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border transition">
+            Satelit
+          </button>
+          <button type="button" data-basemap="google" class="basemap-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border transition">
+            Google Maps
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3 overflow-x-auto no-scrollbar text-xs pt-0.5 sm:pt-0">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none shrink-0">
+            <input id="toggle-traffic" type="checkbox" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <span class="text-slate-700 font-medium">Koridor</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none shrink-0">
+            <input id="toggle-pickup" type="checkbox" checked class="rounded border-slate-300 text-purple-600 focus:ring-purple-500" />
+            <span class="text-purple-700 font-semibold">Antar Jemput</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none shrink-0">
+            <input id="toggle-landmarks" type="checkbox" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <span class="text-slate-700 font-medium">Transit & Mall</span>
+          </label>
+          <button id="btn-focus-gbk" type="button" class="shrink-0 px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition">
+            Fokus GBK
+          </button>
+        </div>
+      </div>
+
+      <!-- Map Container -->
+      <div id="map-card" class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm relative">
+        <div id="map-wrapper">
+          <div id="leaflet-map"></div>
+          <div id="google-map" class="hidden"></div>
+
+          <!-- Manual Pin Banner -->
+          <div id="manual-pin-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[1000] bg-blue-600 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg flex items-center gap-2">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+            Klik di mana saja pada peta untuk menaruh titik lokasi Anda
+            <button id="btn-cancel-manual" type="button" class="ml-1 underline text-blue-100 hover:text-white">Batal</button>
+          </div>
+
+          <!-- Google Maps Empty / Fallback Overlay -->
+          <div id="gmaps-empty-state" class="hidden absolute inset-0 z-[1000] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                  <i data-lucide="map" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Aktifkan Data Traffic Google Maps</h3>
+                  <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Untuk menampilkan layer <strong>Google Maps Live Traffic</strong> langsung di dalam aplikasi, masukkan Google Maps JavaScript API Key Anda. Tanpa API key, Anda tetap bisa memakai mode <strong>Peta Jalan</strong> atau membuka tautan langsung ke Google Maps.
+                  </p>
+                </div>
+              </div>
+              <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
+                <button id="btn-back-to-esri" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+                  Kembali ke Peta Jalan
+                </button>
+                <button id="btn-enter-key-from-overlay" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition">
+                  Masukkan API Key
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Floating Quick Route Pill (Mobile & Desktop) -->
+          <div class="absolute top-2.5 right-2.5 z-[900] flex flex-col gap-1.5">
+            <button id="btn-float-locate" type="button" title="Baca lokasi saya sekarang" class="w-9 h-9 rounded-xl bg-white/95 backdrop-blur border border-slate-200 shadow-md flex items-center justify-center text-blue-600 hover:bg-blue-50 active:scale-95 transition" aria-label="Baca lokasi saya">
+              <i data-lucide="locate-fixed" class="w-4 h-4"></i>
+            </button>
+            <a id="link-float-dir" href="https://www.google.com/maps/dir/?api=1&origin=-6.154444,106.694722&destination=-6.218611,106.8025&travelmode=driving" target="_blank" rel="noopener noreferrer" title="Buka rute arah di Google Maps" class="w-9 h-9 rounded-xl bg-slate-900/95 backdrop-blur border border-slate-800 shadow-md flex items-center justify-center text-white hover:bg-slate-800 active:scale-95 transition" aria-label="Buka rute di Google Maps">
+              <i data-lucide="navigation" class="w-4 h-4"></i>
+            </a>
+          </div>
+
+          <!-- Legend Overlay -->
+          <div class="absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto z-[900] bg-white/95 backdrop-blur border border-slate-200 rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2 shadow-md">
+            <div class="hidden sm:block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Legenda Kepadatan</div>
+            <div class="flex items-center gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar text-[10px] sm:text-[11px] font-medium text-slate-700">
+              <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2.5 h-1.5 rounded-full bg-emerald-500"></span>Lancar</span>
+              <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2.5 h-1.5 rounded-full bg-amber-500"></span>Padat</span>
+              <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2.5 h-1.5 rounded-full bg-red-500"></span>Macet</span>
+              <span class="inline-flex items-center gap-1 shrink-0"><span class="w-2.5 h-1.5 rounded-full bg-red-900"></span>Total</span>
+              <span class="inline-flex items-center gap-1 shrink-0 text-purple-700 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-purple-600 border border-white shadow-sm"></span>Antar Jemput</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Titik Antar Jemput Konser BTS -->
+      <div id="pickup-card" class="bg-purple-50/80 border border-purple-200 rounded-xl p-3 sm:p-3.5 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-purple-900 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-purple-600 inline-block"></span>
+            Antar Jemput Konser BTS (5 Titik)
+          </h3>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200">Pick-up / Drop-off</span>
+        </div>
+        <div id="pickup-buttons" class="flex overflow-x-auto no-scrollbar sm:flex-wrap gap-2 pb-0.5"></div>
+      </div>
+
+      <!-- Quick Info Bar: Transit & Google Maps Note -->
+      <div id="transit-info-bar" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Akses Transit Terdekat GBK</h3>
+          <div id="transit-buttons" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center shrink-0 mt-0.5">
+            <i data-lucide="info" class="w-4 h-4"></i>
+          </div>
+          <div class="text-xs text-slate-600 leading-relaxed">
+            <strong class="text-slate-900">Catatan Sumber Peta:</strong> Tampilan awal memakai basemap jalan <em>Esri ArcGIS</em> tanpa API key. Untuk data kemacetan real-time dari Google Maps, klik tombol <strong>Google Maps API</strong> atau <strong>Live Google Maps</strong> di kanan atas.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]" aria-label="Navigasi seluler">
+    <div class="grid grid-cols-3 h-16">
+      <button type="button" data-mobile-tab="map" class="mobile-tab-btn active flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500 transition">
+        <span class="tab-icon-wrap w-10 h-7 rounded-full flex items-center justify-center transition">
+          <i data-lucide="map" class="w-4 h-4"></i>
+        </span>
+        Peta
+      </button>
+      <button type="button" data-mobile-tab="pickup" class="mobile-tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500 transition">
+        <span class="tab-icon-wrap w-10 h-7 rounded-full flex items-center justify-center transition">
+          <i data-lucide="car" class="w-4 h-4"></i>
+        </span>
+        Antar Jemput
+      </button>
+      <button type="button" data-mobile-tab="traffic" class="mobile-tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500 transition">
+        <span class="tab-icon-wrap w-10 h-7 rounded-full flex items-center justify-center transition">
+          <i data-lucide="traffic-cone" class="w-4 h-4"></i>
+        </span>
+        Lalu Lintas
+      </button>
+    </div>
+  </nav>
+
+  <!-- Google Maps API Key Modal -->
+  <div id="gmaps-modal" class="hidden fixed inset-0 z-[2000] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="gmaps-modal-title">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="gmaps-modal-title" class="text-base font-bold text-slate-900">Integrasi Google Maps Live Traffic</h2>
+        <button id="btn-close-gmaps-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="Tutup modal">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed mb-3">
+        Masukkan <strong>Google Maps JavaScript API Key</strong> Anda untuk memuat peta Google beserta <code>TrafficLayer</code> real-time di sekitar Stadion Utama GBK. Key hanya disimpan di browser lokal Anda.
+      </p>
+      <label for="input-gmaps-key" class="block text-xs font-semibold text-slate-700 mb-1.5">API Key</label>
+      <input id="input-gmaps-key" type="password" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+      <p id="gmaps-error-text" class="hidden text-xs text-red-600 mt-2"></p>
+      <div class="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
+        <button id="btn-clear-gmaps-key" type="button" class="text-xs font-semibold text-red-600 hover:underline">
+          Hapus Key
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="btn-cancel-gmaps-modal" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+            Batal
+          </button>
+          <button id="btn-save-gmaps-key" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition">
+            Simpan & Aktifkan
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Location Permission Guide Modal -->
+  <div id="location-help-modal" class="hidden fixed inset-0 z-[2100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="loc-modal-title">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 id="loc-modal-title" class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="locate-fixed" class="w-4 h-4 text-blue-600"></i>
+          Izinkan Akses Lokasi (Google Location)
+        </h2>
+        <button id="btn-close-loc-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="Tutup">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-2.5 text-xs text-slate-600 leading-relaxed">
+        <p>Agar aplikasi bisa membaca titik lokasi Anda secara akurat dan membuat rute arah ke GBK / titik antar jemput BTS:</p>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
+          <div><strong class="text-slate-900">Android (Chrome):</strong> Aktifkan <em>Lokasi / GPS</em> di Quick Settings → saat browser meminta izin, pilih <strong>Izinkan saat menggunakan aplikasi</strong>.</div>
+          <div><strong class="text-slate-900">iPhone (Safari):</strong> Pengaturan → Privasi &amp; Keamanan → Layanan Lokasi → aktifkan untuk Safari.</div>
+          <div><strong class="text-slate-900">Desktop:</strong> Klik ikon gembok/pengaturan di samping URL browser → ubah <em>Lokasi</em> menjadi <strong>Izinkan</strong>.</div>
+        </div>
+        <p class="text-[11px] text-slate-500">Jika izin lokasi diblokir di mode pratinjau, Anda tetap bisa <strong>menggeser pin biru</strong> atau memakai tombol <strong>Set Manual</strong> lalu tekan <strong>Arahkan (GMap)</strong>.</p>
+      </div>
+      <div class="flex items-center justify-end gap-2 mt-4 pt-3 border-t border-slate-100">
+        <button id="btn-loc-modal-manual" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          Pilih Manual di Peta
+        </button>
+        <button id="btn-loc-modal-retry" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition">
+          Coba Baca Lokasi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-20 lg:bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-[3000] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 sm:max-w-xs text-center sm:text-left"></div>
+
+  <script>
+    (function () {
+      // Verified Coordinates
+      const GBK_CENTER = [-6.218611, 106.8025];
+      const DEFAULT_USER_LOC = {
+        lat: -6.154444,
+        lng: 106.694722,
+        label: "Kalideres, Jakarta Barat",
+        source: "Default"
+      };
+
+      const LANDMARKS = [
+        {
+          id: "gbk",
+          name: "Stadion Utama GBK",
+          type: "stadium",
+          coords: [-6.218611, 106.8025],
+          desc: "Jl. Pintu Satu Senayan, Gelora, Tanah Abang, Jakarta Pusat",
+          badge: "GBK"
+        },
+        {
+          id: "mrt-istora",
+          name: "Stasiun MRT Istora Mandiri",
+          type: "transit",
+          coords: [-6.222331, 106.808573],
+          desc: "Jl. Jend. Sudirman No. 200 · Akses terdekat pintu timur GBK",
+          badge: "M"
+        },
+        {
+          id: "mrt-senayan",
+          name: "Stasiun MRT Senayan Mastercard",
+          type: "transit",
+          coords: [-6.226683, 106.802456],
+          desc: "Jl. Jend. Sudirman · Akses selatan dekat FX Sudirman",
+          badge: "M"
+        },
+        {
+          id: "tj-semanggi",
+          name: "Halte Transjakarta Semanggi",
+          type: "transit",
+          coords: [-6.2209, 106.8131],
+          desc: "Koridor 9 (Pluit–Pinang Ranti) & koneksi Koridor 1",
+          badge: "TJ"
+        },
+        {
+          id: "jcc",
+          name: "Jakarta Convention Center (JCC)",
+          type: "mall",
+          coords: [-6.21442, 106.80738],
+          desc: "Jl. Gatot Subroto / Jl. Gerbang Pemuda · Sisi utara GBK",
+          badge: "J"
+        },
+        {
+          id: "fx",
+          name: "FX Sudirman",
+          type: "mall",
+          coords: [-6.224516, 106.803833],
+          desc: "Jl. Jend. Sudirman · Dekat Pintu 1 Senayan",
+          badge: "F"
+        },
+        {
+          id: "ps",
+          name: "Plaza Senayan",
+          type: "mall",
+          coords: [-6.223806, 106.799864],
+          desc: "Jl. Asia Afrika No. 8 · Sisi barat daya GBK",
+          badge: "P"
+        },
+        {
+          id: "sency",
+          name: "Senayan City",
+          type: "mall",
+          coords: [-6.2231, 106.7916],
+          desc: "Jl. Asia Afrika No. 19 · Simpang Asia Afrika – Pakubuwono",
+          badge: "S"
+        },
+        {
+          id: "semanggi",
+          name: "Simpang Susun Semanggi",
+          type: "mall",
+          coords: [-6.219754, 106.814478],
+          desc: "Pertemuan Jl. Jend. Sudirman & Jl. Gatot Subroto",
+          badge: "SS"
+        },
+        {
+          id: "pickup-pintu-4",
+          name: "Pintu 4 GBK",
+          type: "pickup",
+          category: "Antar Jemput",
+          coords: [-6.220466, 106.798243],
+          desc: "Titik antar jemput dekat Masjid Al-Bina, akses menuju Gate C Stadion GBK.",
+          badge: "AJ1"
+        },
+        {
+          id: "pickup-wisma-serbaguna",
+          name: "Wisma Serbaguna",
+          type: "pickup",
+          category: "Antar Jemput",
+          coords: [-6.22321, 106.80191],
+          desc: "Titik antar jemput kawasan Parkiran Wisma Serbaguna Senayan (~195 m barat Pintu 5 Selatan).",
+          badge: "AJ2"
+        },
+        {
+          id: "pickup-wisma-fajar",
+          name: "Wisma Fajar",
+          type: "pickup",
+          category: "Antar Jemput",
+          coords: [-6.221668, 106.800239],
+          desc: "Titik antar jemput area Wisma Fajar Senayan, sisi barat daya komplek GBK.",
+          badge: "AJ3"
+        },
+        {
+          id: "pickup-gedung-koni",
+          name: "Gedung KONI",
+          type: "pickup",
+          category: "Antar Jemput",
+          coords: [-6.221873, 106.800129],
+          desc: "Titik antar jemput area Gedung KONI Pusat, Jl. Pintu Satu Senayan.",
+          badge: "AJ4"
+        },
+        {
+          id: "pickup-layby-pintu-1",
+          name: "Lay-by Pintu 1 GBK",
+          type: "pickup",
+          category: "Antar Jemput",
+          coords: [-6.224317, 106.80433],
+          desc: "Titik antar jemput / lay-by di koridor Jl. Pintu Satu Senayan (dekat FX Sudirman & Pintu 1 GBK).",
+          badge: "AJ5"
+        }
+      ];
+
+      // Road corridors constructed from verified landmark anchor points
+      const CORRIDORS = [
+        {
+          id: "sudirman-barat",
+          name: "Jl. Jend. Sudirman (Semanggi – MRT Senayan)",
+          note: "Akses utama timur & selatan kawasan GBK",
+          coords: [
+            [-6.219754, 106.814478],
+            [-6.222331, 106.808573],
+            [-6.224516, 106.803833],
+            [-6.226683, 106.802456]
+          ],
+          status: {
+            normal: { level: "lancar", speed: "40 km/j", detail: "Arus cenderung lancar kedua arah." },
+            rush: { level: "macet", speed: "12 km/j", detail: "Antrean panjang menjelang Semanggi & FX Sudirman." },
+            event: { level: "macet", speed: "8 km/j", detail: "Padat oleh drop-off penonton menuju MRT Istora & Pintu 6–7." }
+          }
+        },
+        {
+          id: "asia-afrika",
+          name: "Jl. Asia Afrika (Senayan City – Plaza Senayan – FX)",
+          note: "Akses sisi barat & selatan menuju Pintu 1 GBK",
+          coords: [
+            [-6.2231, 106.7916],
+            [-6.223806, 106.799864],
+            [-6.224516, 106.803833]
+          ],
+          status: {
+            normal: { level: "padat", speed: "25 km/j", detail: "Ramai lancar di sekitar akses masuk mall." },
+            rush: { level: "macet", speed: "14 km/j", detail: "Tersendat di persimpangan Plaza Senayan & Senayan City." },
+            event: { level: "macet_total", speed: "5 km/j", detail: "Kepadatan tinggi & potensi rekayasa lalu lintas." }
+          }
+        },
+        {
+          id: "gerbang-pemuda",
+          name: "Jl. Gerbang Pemuda (JCC – Pintu 10 GBK – Asia Afrika)",
+          note: "Koridor utara/barat GBK & titik shuttle bus",
+          coords: [
+            [-6.21442, 106.80738],
+            [-6.2156, 106.8012],
+            [-6.2194, 106.7975],
+            [-6.223806, 106.799864]
+          ],
+          status: {
+            normal: { level: "lancar", speed: "35 km/j", detail: "Lalu lintas normal di depan JCC & TVRI." },
+            rush: { level: "padat", speed: "20 km/j", detail: "Padat merayap arah Gatot Subroto / Palmerah." },
+            event: { level: "macet_total", speed: "4 km/j", detail: "Titik keberangkatan shuttle bus & kepadatan Pintu 10." }
+          }
+        },
+        {
+          id: "gatot-subroto",
+          name: "Jl. Gatot Subroto (JCC – Simpang Semanggi)",
+          note: "Arteri utama utara kawasan GBK",
+          coords: [
+            [-6.21442, 106.80738],
+            [-6.2175, 106.8115],
+            [-6.219754, 106.814478]
+          ],
+          status: {
+            normal: { level: "padat", speed: "28 km/j", detail: "Volume kendaraan menengah arah Kuningan/Grogol." },
+            rush: { level: "macet_total", speed: "7 km/j", detail: "Titik jenuh jam pulang kantor dari Slipi ke Semanggi." },
+            event: { level: "macet", speed: "10 km/j", detail: "Antrean keluar tol & akses belok kiri ke Gerbang Pemuda." }
+          }
+        },
+        {
+          id: "pintu-satu",
+          name: "Jl. Pintu Satu Senayan (FX – Stadion Utama GBK)",
+          note: "Koridor dalam langsung menuju Ring Road GBK",
+          coords: [
+            [-6.224516, 106.803833],
+            [-6.2219, 106.8029],
+            [-6.218611, 106.8025]
+          ],
+          status: {
+            normal: { level: "lancar", speed: "30 km/j", detail: "Akses kendaraan masuk kawasan berjalan normal." },
+            rush: { level: "padat", speed: "18 km/j", detail: "Sedikit melambat saat pertemuan arus Sudirman." },
+            event: { level: "macet_total", speed: "3 km/j", detail: "Prioritas pejalan kaki / pembatasan kendaraan pribadi." }
+          }
+        },
+        {
+          id: "lingkar-gbk",
+          name: "Kawasan Ring Luar GBK (Istora – JCC)",
+          note: "Akses timur sekitar Stadion Utama & Istora",
+          coords: [
+            [-6.222331, 106.808573],
+            [-6.218611, 106.8065],
+            [-6.21442, 106.80738]
+          ],
+          status: {
+            normal: { level: "lancar", speed: "32 km/j", detail: "Lancar di jalur lingkar timur kompleks olahraga." },
+            rush: { level: "padat", speed: "22 km/j", detail: "Padat ringan akibat aktivitas keluar-masuk area." },
+            event: { level: "macet", speed: "9 km/j", detail: "Penumpukan drop-off dari arah MRT Istora Mandiri." }
+          }
+        }
+      ];
+
+      const LEVEL_META = {
+        lancar: { label: "Lancar", color: "#10b981", badgeBg: "bg-emerald-100", badgeText: "text-emerald-800" },
+        padat: { label: "Padat", color: "#f59e0b", badgeBg: "bg-amber-100", badgeText: "text-amber-800" },
+        macet: { label: "Macet", color: "#ef4444", badgeBg: "bg-red-100", badgeText: "text-red-800" },
+        macet_total: { label: "Macet Total", color: "#991b1b", badgeBg: "bg-red-200", badgeText: "text-red-950" }
+      };
+
+      const SCENARIO_INFO = {
+        normal: {
+          label: "Normal",
+          summary: "Lancar - Padat",
+          statusClass: "text-emerald-600",
+          desc: "Ilustrasi kondisi siang hari non-event. Mayoritas akses menuju GBK dapat ditempuh lancar."
+        },
+        rush: {
+          label: "Jam Sibuk",
+          summary: "Padat - Macet",
+          statusClass: "text-amber-600",
+          desc: "Ilustrasi jam berangkat/pulang kantor (07.30–09.30 & 17.00–20.00 WIB). Sudirman & Gatot Subroto jadi titik jenuh."
+        },
+        event: {
+          label: "Event Besar GBK",
+          summary: "Macet Total",
+          statusClass: "text-red-700",
+          desc: "Ilustrasi saat konser besar / pertandingan timnas di SUGBK. Pertimbangkan naik MRT Istora, Senayan, atau Transjakarta."
+        }
+      };
+
+      // App State
+      let state = {
+        basemap: "street",
+        scenario: "event",
+        manualPinMode: false,
+        showTraffic: true,
+        showLandmarks: true,
+        showPickup: true,
+        destinationId: "gbk",
+        travelMode: "driving",
+        watchingLocation: false,
+        watchId: null,
+        gpsAccuracy: null,
+        userLoc: { ...DEFAULT_USER_LOC },
+        googleApiKey: safeGetStorage("gbk_gmaps_api_key") || "",
+        googleMapLoaded: false,
+        googleMapFailed: false
+      };
+
+      // Storage helpers
+      function safeGetStorage(key) {
+        try { return localStorage.getItem(key); } catch (e) { return null; }
+      }
+      function safeSetStorage(key, val) {
+        try { localStorage.setItem(key, val); } catch (e) {}
+      }
+      function safeRemoveStorage(key) {
+        try { localStorage.removeItem(key); } catch (e) {}
+      }
+
+      // Haversine distance (km)
+      function calcDistanceKm(lat1, lon1, lat2, lon2) {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+          Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+      }
+
+      // Toast helper
+      let toastTimer = null;
+      function showToast(msg, duration = 3200) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add("hidden"), duration);
+      }
+
+      // Initialize Leaflet Map with keyless Esri ArcGIS tiles
+      const map = L.map("leaflet-map", {
+        center: GBK_CENTER,
+        zoom: 15,
+        zoomControl: true
+      });
+
+      const esriStreet = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution: "Tiles © Esri — Source: Esri, TomTom, Garmin, OpenStreetMap contributors",
+          maxZoom: 19
+        }
+      );
+      const esriSatellite = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics",
+          maxZoom: 19
+        }
+      );
+      esriStreet.addTo(map);
+
+      const trafficLayerGroup = L.layerGroup().addTo(map);
+      const landmarksLayerGroup = L.layerGroup().addTo(map);
+      const pickupLayerGroup = L.layerGroup().addTo(map);
+      const routeLineLayer = L.layerGroup().addTo(map);
+      const accuracyLayer = L.layerGroup().addTo(map);
+      const corridorPolylineMap = {};
+
+      // User location draggable marker
+      const userIcon = L.divIcon({
+        className: "",
+        html: '<div class="user-pulse"></div>',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+      const userMarker = L.marker([state.userLoc.lat, state.userLoc.lng], {
+        icon: userIcon,
+        draggable: true,
+        zIndexOffset: 1000
+      }).addTo(map);
+
+      userMarker.on("dragend", function () {
+        const pos = userMarker.getLatLng();
+        updateUserLocation(pos.lat, pos.lng, "Titik Manual", "Manual");
+        showToast("Titik lokasi Anda diperbarui.");
+      });
+
+      // Map click for manual pin placement
+      map.on("click", function (e) {
+        if (!state.manualPinMode) return;
+        updateUserLocation(e.latlng.lat, e.latlng.lng, "Titik Manual", "Manual");
+        setManualPinMode(false);
+        showToast("Titik lokasi Anda berhasil diletakkan.");
+      });
+
+      function setManualPinMode(enabled) {
+        state.manualPinMode = enabled;
+        const banner = document.getElementById("manual-pin-banner");
+        const btn = document.getElementById("btn-manual-pin");
+        const mapEl = document.getElementById("leaflet-map");
+        if (enabled) {
+          banner.classList.remove("hidden");
+          btn.classList.add("bg-blue-50", "text-blue-700", "border-blue-300");
+          mapEl.style.cursor = "crosshair";
+        } else {
+          banner.classList.add("hidden");
+          btn.classList.remove("bg-blue-50", "text-blue-700", "border-blue-300");
+          mapEl.style.cursor = "";
+        }
+      }
+
+      // Render landmarks & pickup points
+      function renderLandmarks() {
+        landmarksLayerGroup.clearLayers();
+        pickupLayerGroup.clearLayers();
+        const transitBox = document.getElementById("transit-buttons");
+        const pickupBox = document.getElementById("pickup-buttons");
+        transitBox.innerHTML = "";
+        pickupBox.innerHTML = "";
+
+        LANDMARKS.forEach((lm) => {
+          let cls = "transit-pin";
+          let size = [24, 24];
+          let anchor = [12, 12];
+          if (lm.type === "stadium") {
+            cls = "gbk-pin";
+            size = [34, 34];
+            anchor = [17, 17];
+          } else if (lm.type === "mall") {
+            cls = "mall-pin";
+            size = [22, 22];
+            anchor = [11, 11];
+          } else if (lm.type === "pickup") {
+            cls = "pickup-pin";
+            size = [28, 28];
+            anchor = [14, 14];
+          }
+
+          const icon = L.divIcon({
+            className: "",
+            html: `<div class="${cls}">${lm.badge}</div>`,
+            iconSize: size,
+            iconAnchor: anchor
+          });
+
+          const catBadge = lm.type === "pickup"
+            ? `<span class="inline-block mb-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800">Antar Jemput</span>`
+            : "";
+
+          const marker = L.marker(lm.coords, { icon, zIndexOffset: lm.type === "pickup" ? 500 : 0 }).bindPopup(`
+            <div class="text-xs leading-snug min-w-[190px]">
+              ${catBadge}
+              <div class="font-bold text-slate-900 mb-0.5">${lm.name}</div>
+              <div class="text-slate-600 mb-2">${lm.desc}</div>
+              <div class="text-[10px] font-mono text-slate-400 mb-2">${lm.coords[0].toFixed(5)}, ${lm.coords[1].toFixed(5)}</div>
+              <div class="flex items-center gap-2 flex-wrap pt-1">
+                <button type="button" data-route-to="${lm.id}" class="popup-route-btn px-2 py-1 rounded-md bg-blue-600 text-white text-[10px] font-semibold hover:bg-blue-700 transition">
+                  Jadikan Tujuan
+                </button>
+                <a href="https://www.google.com/maps/dir/?api=1&origin=${state.userLoc.lat},${state.userLoc.lng}&destination=${lm.coords[0]},${lm.coords[1]}&travelmode=${state.travelMode}" target="_blank" rel="noopener noreferrer" class="inline-block text-[11px] font-semibold text-blue-600 hover:underline">
+                  Arahkan GMap →
+                </a>
+              </div>
+            </div>
+          `);
+
+          if (lm.type === "pickup") {
+            pickupLayerGroup.addLayer(marker);
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white text-purple-900 border border-purple-300 hover:bg-purple-100 active:scale-[0.98] transition shadow-sm min-h-[38px]";
+            btn.innerHTML = `<span class="w-4 h-4 rounded-full bg-purple-600 text-white text-[9px] font-bold inline-flex items-center justify-center">${lm.badge.replace("AJ", "")}</span>${lm.name}`;
+            btn.addEventListener("click", () => {
+              if (state.basemap === "google") switchBasemap("street");
+              if (!state.showPickup) {
+                state.showPickup = true;
+                document.getElementById("toggle-pickup").checked = true;
+                pickupLayerGroup.addTo(map);
+              }
+              map.flyTo(lm.coords, 17, { duration: 0.7 });
+              marker.openPopup();
+            });
+            pickupBox.appendChild(btn);
+          } else {
+            landmarksLayerGroup.addLayer(marker);
+          }
+
+          if (lm.type === "transit") {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 transition";
+            btn.textContent = lm.name;
+            btn.addEventListener("click", () => {
+              if (state.basemap === "google") switchBasemap("street");
+              map.flyTo(lm.coords, 16, { duration: 0.7 });
+              marker.openPopup();
+            });
+            transitBox.appendChild(btn);
+          }
+        });
+      }
+
+      // Render traffic corridors + sidebar list
+      function renderTraffic() {
+        trafficLayerGroup.clearLayers();
+        const listEl = document.getElementById("corridor-list");
+        listEl.innerHTML = "";
+        const scenario = state.scenario;
+        const info = SCENARIO_INFO[scenario];
+
+        document.getElementById("kpi-status").textContent = info.summary;
+        document.getElementById("kpi-status").className = `text-lg font-bold mt-0.5 ${info.statusClass}`;
+        document.getElementById("kpi-scenario-note").textContent = info.label;
+        document.getElementById("scenario-description").textContent = info.desc;
+        document.getElementById("corridor-count").textContent = `${CORRIDORS.length} ruas`;
+
+        // Update scenario buttons
+        document.querySelectorAll(".scenario-btn").forEach((btn) => {
+          const active = btn.dataset.scenario === scenario;
+          btn.className = active
+            ? "scenario-btn px-2 py-2 rounded-lg text-[11px] font-bold border border-slate-900 bg-slate-900 text-white transition text-center shadow-sm"
+            : "scenario-btn px-2 py-2 rounded-lg text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition text-center";
+        });
+
+        CORRIDORS.forEach((c) => {
+          const st = c.status[scenario];
+          const meta = LEVEL_META[st.level];
+
+          // Polyline casing for contrast
+          const casing = L.polyline(c.coords, {
+            color: "#ffffff",
+            weight: 10,
+            opacity: 0.85,
+            lineCap: "round",
+            lineJoin: "round"
+          });
+          const line = L.polyline(c.coords, {
+            color: meta.color,
+            weight: 6,
+            opacity: 0.92,
+            lineCap: "round",
+            lineJoin: "round"
+          }).bindPopup(`
+            <div class="text-xs min-w-[200px]">
+              <div class="font-bold text-slate-900 mb-1">${c.name}</div>
+              <div class="flex items-center gap-2 mb-1.5">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${meta.badgeBg} ${meta.badgeText}">${meta.label}</span>
+                <span class="text-slate-600 font-semibold">± ${st.speed}</span>
+              </div>
+              <p class="text-slate-600 leading-snug mb-1">${st.detail}</p>
+              <p class="text-[10px] text-slate-400">${c.note}</p>
+            </div>
+          `);
+
+          trafficLayerGroup.addLayer(casing);
+          trafficLayerGroup.addLayer(line);
+          corridorPolylineMap[c.id] = line;
+
+          // Sidebar card
+          const item = document.createElement("button");
+          item.type = "button";
+          item.className = "w-full text-left p-2.5 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition";
+          item.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-xs font-semibold text-slate-900 leading-snug">${c.name}</div>
+              <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${meta.badgeBg} ${meta.badgeText}">${meta.label}</span>
+            </div>
+            <div class="flex items-center justify-between mt-1.5 text-[11px] text-slate-500">
+              <span>${st.detail}</span>
+              <span class="font-mono font-semibold text-slate-700 ml-2 shrink-0">${st.speed}</span>
+            </div>
+          `;
+          item.addEventListener("click", () => {
+            if (state.basemap === "google") switchBasemap("street");
+            map.fitBounds(line.getBounds(), { padding: [60, 60], maxZoom: 16 });
+            line.openPopup();
+          });
+          listEl.appendChild(item);
+        });
+      }
+
+      function getSelectedDestination() {
+        return LANDMARKS.find((lm) => lm.id === state.destinationId) || LANDMARKS[0];
+      }
+
+      function populateDestinationSelect() {
+        const sel = document.getElementById("select-destination");
+        if (!sel) return;
+        sel.innerHTML = "";
+        const groups = [
+          { label: "Tujuan Utama", items: LANDMARKS.filter((l) => l.type === "stadium") },
+          { label: "Antar Jemput Konser BTS", items: LANDMARKS.filter((l) => l.type === "pickup") },
+          { label: "Akses Transit Terdekat", items: LANDMARKS.filter((l) => l.type === "transit") },
+          { label: "Landmark Sekitar", items: LANDMARKS.filter((l) => l.type === "mall") }
+        ];
+        groups.forEach((g) => {
+          const og = document.createElement("optgroup");
+          og.label = g.label;
+          g.items.forEach((item) => {
+            const opt = document.createElement("option");
+            opt.value = item.id;
+            opt.textContent = item.name;
+            if (item.id === state.destinationId) opt.selected = true;
+            og.appendChild(opt);
+          });
+          sel.appendChild(og);
+        });
+      }
+
+      function updateTravelModeButtons() {
+        document.querySelectorAll(".travel-mode-btn").forEach((btn) => {
+          const active = btn.dataset.travelMode === state.travelMode;
+          btn.className = active
+            ? "travel-mode-btn px-2 py-1.5 rounded-lg text-[10px] font-bold border border-blue-600 bg-blue-600 text-white transition"
+            : "travel-mode-btn px-2 py-1.5 rounded-lg text-[10px] font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition";
+        });
+      }
+
+      function renderGoogleRouteIfReady() {
+        if (!gMapInstance || !window.google || !window.google.maps) return;
+        const dest = getSelectedDestination();
+        if (!window.__gbkDirectionsService) {
+          window.__gbkDirectionsService = new google.maps.DirectionsService();
+          window.__gbkDirectionsRenderer = new google.maps.DirectionsRenderer({
+            suppressMarkers: false,
+            polylineOptions: { strokeColor: "#2563eb", strokeWeight: 5 }
+          });
+          window.__gbkDirectionsRenderer.setMap(gMapInstance);
+        }
+        const gMode = state.travelMode === "walking"
+          ? google.maps.TravelMode.WALKING
+          : state.travelMode === "transit"
+            ? google.maps.TravelMode.TRANSIT
+            : google.maps.TravelMode.DRIVING;
+        window.__gbkDirectionsService.route(
+          {
+            origin: { lat: state.userLoc.lat, lng: state.userLoc.lng },
+            destination: { lat: dest.coords[0], lng: dest.coords[1] },
+            travelMode: gMode
+          },
+          (result, status) => {
+            if (status === "OK") {
+              window.__gbkDirectionsRenderer.setDirections(result);
+            }
+          }
+        );
+      }
+
+      function refreshRouteUI() {
+        const { lat, lng, label, source } = state.userLoc;
+        const dest = getSelectedDestination();
+
+        // Update dashed connection line to selected destination
+        routeLineLayer.clearLayers();
+        L.polyline([[lat, lng], dest.coords], {
+          color: dest.type === "pickup" ? "#9333ea" : "#2563eb",
+          weight: 3,
+          dashArray: "7, 8",
+          opacity: 0.85
+        }).addTo(routeLineLayer);
+
+        // Update GPS accuracy circle if available
+        accuracyLayer.clearLayers();
+        if (state.gpsAccuracy && state.gpsAccuracy > 0) {
+          L.circle([lat, lng], {
+            radius: Math.min(state.gpsAccuracy, 800),
+            color: "#2563eb",
+            weight: 1,
+            fillColor: "#3b82f6",
+            fillOpacity: 0.12
+          }).addTo(accuracyLayer);
+        }
+
+        // Straight-line distance & quick Google Maps directions URL
+        const dist = calcDistanceKm(lat, lng, dest.coords[0], dest.coords[1]);
+        const dirUrl = `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${dest.coords[0]},${dest.coords[1]}&travelmode=${state.travelMode}`;
+
+        document.getElementById("kpi-distance").textContent = `${dist.toFixed(1)} km`;
+        document.getElementById("kpi-dest-title").textContent = `Ke: ${dest.name}`;
+        document.getElementById("kpi-origin-label").textContent = label;
+        document.getElementById("location-mode-tag").textContent = source;
+        document.getElementById("coords-value").textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        document.getElementById("gps-accuracy-text").textContent = state.gpsAccuracy ? `±${Math.round(state.gpsAccuracy)}m` : "";
+        document.getElementById("route-eta-text").textContent = `${dist.toFixed(2)} km → ${dest.name.replace("Stadion Utama ", "")}`;
+
+        document.getElementById("link-gmaps-dir").href = dirUrl;
+        const floatDir = document.getElementById("link-float-dir");
+        if (floatDir) floatDir.href = dirUrl;
+
+        const sel = document.getElementById("select-destination");
+        if (sel && sel.value !== state.destinationId) sel.value = state.destinationId;
+
+        updateTravelModeButtons();
+        if (gMapInstance && gUserMarker) {
+          gUserMarker.setPosition({ lat, lng });
+          renderGoogleRouteIfReady();
+        }
+      }
+
+      // Update user location state & UI
+      function updateUserLocation(lat, lng, label, sourceTag, accuracy = null) {
+        state.userLoc = { lat, lng, label, source: sourceTag };
+        state.gpsAccuracy = accuracy;
+        userMarker.setLatLng([lat, lng]);
+        userMarker.bindPopup(`
+          <div class="text-xs">
+            <div class="font-bold text-slate-900 mb-0.5">Titik Lokasi Anda</div>
+            <div class="text-slate-600 mb-1">${label}</div>
+            <div class="font-mono text-[10px] text-slate-400">${lat.toFixed(6)}, ${lng.toFixed(6)}${accuracy ? ` (±${Math.round(accuracy)}m)` : ""}</div>
+          </div>
+        `);
+        refreshRouteUI();
+      }
+
+      // Geolocation detection (one-shot + permission helper)
+      function requestUserLocation(focusMap = true) {
+        if (!navigator.geolocation) {
+          showToast("Browser tidak mendukung layanan lokasi GPS.");
+          document.getElementById("location-help-modal").classList.remove("hidden");
+          return;
+        }
+        showToast("Meminta izin & membaca lokasi Anda...", 2500);
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const { latitude, longitude, accuracy } = pos.coords;
+            updateUserLocation(latitude, longitude, "Lokasi GPS Anda", "GPS Live", accuracy);
+            if (focusMap) {
+              const dest = getSelectedDestination();
+              if (state.basemap !== "google") {
+                const bounds = L.latLngBounds([[latitude, longitude], dest.coords]);
+                map.fitBounds(bounds, { padding: [55, 55], maxZoom: 16 });
+                userMarker.openPopup();
+              } else if (gMapInstance) {
+                gMapInstance.panTo({ lat: latitude, lng: longitude });
+              }
+            }
+            showToast("Lokasi Anda terbaca! Rute arah siap dibuka.");
+          },
+          (err) => {
+            const msg = err && err.code === 1
+              ? "Izin lokasi ditolak. Aktifkan Google Location / izin browser."
+              : "Gagal membaca GPS. Pastikan lokasi aktif atau pilih manual di peta.";
+            showToast(msg, 4200);
+            document.getElementById("location-help-modal").classList.remove("hidden");
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+        );
+      }
+
+      function toggleWatchLocation() {
+        const btn = document.getElementById("btn-toggle-watch");
+        const label = document.getElementById("watch-label");
+        if (state.watchingLocation && state.watchId !== null) {
+          navigator.geolocation.clearWatch(state.watchId);
+          state.watchingLocation = false;
+          state.watchId = null;
+          btn.className = "inline-flex items-center justify-center gap-1 text-xs font-semibold px-2.5 py-2 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition";
+          label.textContent = "Lacak";
+          showToast("Pelacakan lokasi realtime dihentikan.");
+          return;
+        }
+        if (!navigator.geolocation) {
+          showToast("Browser tidak mendukung pelacakan lokasi realtime.");
+          return;
+        }
+        state.watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            const { latitude, longitude, accuracy } = pos.coords;
+            updateUserLocation(latitude, longitude, "GPS Realtime", "Tracking", accuracy);
+          },
+          () => {
+            showToast("Pelacakan realtime gagal. Periksa izin lokasi perangkat.", 3800);
+            if (state.watchId !== null) navigator.geolocation.clearWatch(state.watchId);
+            state.watchingLocation = false;
+            state.watchId = null;
+            btn.className = "inline-flex items-center justify-center gap-1 text-xs font-semibold px-2.5 py-2 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition";
+            label.textContent = "Lacak";
+          },
+          { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+        );
+        state.watchingLocation = true;
+        btn.className = "inline-flex items-center justify-center gap-1 text-xs font-semibold px-2.5 py-2 rounded-lg bg-emerald-600 text-white border border-emerald-700 hover:bg-emerald-700 transition";
+        label.textContent = "Aktif";
+        showToast("Pelacakan lokasi realtime aktif!");
+      }
+
+      document.getElementById("btn-detect-gps").addEventListener("click", () => requestUserLocation(true));
+      document.getElementById("btn-enable-location").addEventListener("click", () => requestUserLocation(true));
+      document.getElementById("btn-float-locate").addEventListener("click", () => requestUserLocation(true));
+      document.getElementById("btn-toggle-watch").addEventListener("click", toggleWatchLocation);
+
+      // Location help modal handlers
+      const locModal = document.getElementById("location-help-modal");
+      document.getElementById("btn-location-help").addEventListener("click", () => locModal.classList.remove("hidden"));
+      document.getElementById("btn-close-loc-modal").addEventListener("click", () => locModal.classList.add("hidden"));
+      document.getElementById("btn-loc-modal-retry").addEventListener("click", () => {
+        locModal.classList.add("hidden");
+        requestUserLocation(true);
+      });
+      document.getElementById("btn-loc-modal-manual").addEventListener("click", () => {
+        locModal.classList.add("hidden");
+        if (window.innerWidth < 1024) applyMobileTab("map");
+        switchBasemap("street");
+        setManualPinMode(true);
+      });
+
+      // Destination select & travel mode handlers
+      document.getElementById("select-destination").addEventListener("change", (e) => {
+        state.destinationId = e.target.value;
+        refreshRouteUI();
+        const dest = getSelectedDestination();
+        if (state.basemap !== "google") {
+          const bounds = L.latLngBounds([[state.userLoc.lat, state.userLoc.lng], dest.coords]);
+          map.fitBounds(bounds, { padding: [55, 55], maxZoom: 16 });
+        }
+        showToast(`Tujuan rute diubah ke: ${dest.name}`);
+      });
+
+      document.querySelectorAll(".travel-mode-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.travelMode = btn.dataset.travelMode;
+          refreshRouteUI();
+        });
+      });
+
+      // Delegate "Jadikan Tujuan" button inside Leaflet popups
+      map.on("popupopen", (e) => {
+        const node = e.popup.getElement();
+        if (!node) return;
+        const routeBtn = node.querySelector(".popup-route-btn");
+        if (routeBtn) {
+          routeBtn.addEventListener("click", () => {
+            state.destinationId = routeBtn.dataset.routeTo;
+            refreshRouteUI();
+            const dest = getSelectedDestination();
+            map.closePopup();
+            const bounds = L.latLngBounds([[state.userLoc.lat, state.userLoc.lng], dest.coords]);
+            map.fitBounds(bounds, { padding: [55, 55], maxZoom: 16 });
+            showToast(`Tujuan rute: ${dest.name}. Tekan Arahkan (GMap) untuk navigasi.`);
+          });
+        }
+      });
+
+      document.getElementById("btn-manual-pin").addEventListener("click", () => {
+        if (state.basemap === "google") switchBasemap("street");
+        setManualPinMode(!state.manualPinMode);
+      });
+      document.getElementById("btn-cancel-manual").addEventListener("click", () => setManualPinMode(false));
+
+      document.getElementById("btn-fit-route").addEventListener("click", () => {
+        if (state.basemap === "google") switchBasemap("street");
+        const dest = getSelectedDestination();
+        const bounds = L.latLngBounds([[state.userLoc.lat, state.userLoc.lng], dest.coords]);
+        map.fitBounds(bounds, { padding: [55, 55] });
+      });
+
+      document.getElementById("btn-focus-gbk").addEventListener("click", () => {
+        if (state.basemap === "google" && gMapInstance) {
+          gMapInstance.panTo({ lat: GBK_CENTER[0], lng: GBK_CENTER[1] });
+          gMapInstance.setZoom(15);
+        } else {
+          map.flyTo(GBK_CENTER, 15, { duration: 0.7 });
+        }
+      });
+
+      // Layer toggles
+      document.getElementById("toggle-traffic").addEventListener("change", (e) => {
+        state.showTraffic = e.target.checked;
+        if (state.showTraffic) trafficLayerGroup.addTo(map);
+        else map.removeLayer(trafficLayerGroup);
+      });
+      document.getElementById("toggle-pickup").addEventListener("change", (e) => {
+        state.showPickup = e.target.checked;
+        if (state.showPickup) pickupLayerGroup.addTo(map);
+        else map.removeLayer(pickupLayerGroup);
+      });
+      document.getElementById("toggle-landmarks").addEventListener("change", (e) => {
+        state.showLandmarks = e.target.checked;
+        if (state.showLandmarks) landmarksLayerGroup.addTo(map);
+        else map.removeLayer(landmarksLayerGroup);
+      });
+
+      // Scenario switch
+      document.querySelectorAll(".scenario-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.scenario = btn.dataset.scenario;
+          renderTraffic();
+        });
+      });
+
+      // Google Maps JS API Dynamic Loader
+      let gMapInstance = null;
+      let gTrafficLayer = null;
+      let gUserMarker = null;
+
+      function initGoogleMap() {
+        if (!window.google || !window.google.maps) return;
+        const container = document.getElementById("google-map");
+        gMapInstance = new google.maps.Map(container, {
+          center: { lat: GBK_CENTER[0], lng: GBK_CENTER[1] },
+          zoom: 15,
+          mapTypeControl: true,
+          streetViewControl: false
+        });
+        gTrafficLayer = new google.maps.TrafficLayer();
+        gTrafficLayer.setMap(gMapInstance);
+
+        new google.maps.Marker({
+          position: { lat: GBK_CENTER[0], lng: GBK_CENTER[1] },
+          map: gMapInstance,
+          title: "Stadion Utama GBK"
+        });
+
+        LANDMARKS.filter((lm) => lm.type === "pickup").forEach((lm) => {
+          const gm = new google.maps.Marker({
+            position: { lat: lm.coords[0], lng: lm.coords[1] },
+            map: gMapInstance,
+            title: `${lm.name} (Antar Jemput)`,
+            label: { text: lm.badge, color: "#ffffff", fontSize: "9px", fontWeight: "bold" }
+          });
+          const iw = new google.maps.InfoWindow({
+            content: `<div style="font-size:12px"><strong>${lm.name}</strong><br><span style="color:#7e22ce;font-weight:600">Kategori: Antar Jemput</span><br>${lm.desc}</div>`
+          });
+          gm.addListener("click", () => iw.open(gMapInstance, gm));
+        });
+
+        gUserMarker = new google.maps.Marker({
+          position: { lat: state.userLoc.lat, lng: state.userLoc.lng },
+          map: gMapInstance,
+          title: "Titik Lokasi Saya",
+          draggable: true,
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 9,
+            fillColor: "#2563eb",
+            fillOpacity: 1,
+            strokeColor: "#ffffff",
+            strokeWeight: 3
+          }
+        });
+        gUserMarker.addListener("dragend", (evt) => {
+          updateUserLocation(evt.latLng.lat(), evt.latLng.lng(), "Titik Manual", "Manual");
+        });
+
+        state.googleMapLoaded = true;
+        document.getElementById("gmaps-empty-state").classList.add("hidden");
+        updateSourceBadge(true);
+        showToast("Google Maps Live Traffic aktif!");
+      }
+
+      function loadGoogleMapsScript(apiKey) {
+        if (!apiKey) return;
+        if (window.google && window.google.maps) {
+          initGoogleMap();
+          return;
+        }
+        const existing = document.getElementById("gmaps-sdk-script");
+        if (existing) existing.remove();
+
+        window.__initGBKGoogleMap = initGoogleMap;
+        const script = document.createElement("script");
+        script.id = "gmaps-sdk-script";
+        script.async = true;
+        script.defer = true;
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&callback=__initGBKGoogleMap`;
+        script.onerror = () => {
+          state.googleMapFailed = true;
+          showToast("Gagal memuat Google Maps SDK. Periksa kembali API Key Anda.", 4000);
+          document.getElementById("gmaps-empty-state").classList.remove("hidden");
+        };
+        document.head.appendChild(script);
+      }
+
+      function updateSourceBadge(isGoogleLive) {
+        const badge = document.getElementById("data-source-badge");
+        if (isGoogleLive) {
+          badge.className = "inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200";
+          badge.textContent = "Google Maps Live";
+        } else {
+          badge.className = "inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200";
+          badge.textContent = "Estimasi Koridor";
+        }
+      }
+
+      function switchBasemap(mode) {
+        state.basemap = mode;
+        document.querySelectorAll(".basemap-btn").forEach((btn) => {
+          const active = btn.dataset.basemap === mode;
+          btn.className = active
+            ? "basemap-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-900 bg-slate-900 text-white transition"
+            : "basemap-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition";
+        });
+
+        const leafletEl = document.getElementById("leaflet-map");
+        const googleEl = document.getElementById("google-map");
+        const emptyEl = document.getElementById("gmaps-empty-state");
+
+        if (mode === "google") {
+          setManualPinMode(false);
+          leafletEl.classList.add("hidden");
+          googleEl.classList.remove("hidden");
+          if (state.googleApiKey) {
+            if (!state.googleMapLoaded) {
+              loadGoogleMapsScript(state.googleApiKey);
+            } else {
+              emptyEl.classList.add("hidden");
+              updateSourceBadge(true);
+            }
+          } else {
+            emptyEl.classList.remove("hidden");
+            updateSourceBadge(false);
+          }
+        } else {
+          googleEl.classList.add("hidden");
+          emptyEl.classList.add("hidden");
+          leafletEl.classList.remove("hidden");
+          updateSourceBadge(false);
+          if (mode === "satellite") {
+            if (map.hasLayer(esriStreet)) map.removeLayer(esriStreet);
+            if (!map.hasLayer(esriSatellite)) esriSatellite.addTo(map);
+          } else {
+            if (map.hasLayer(esriSatellite)) map.removeLayer(esriSatellite);
+            if (!map.hasLayer(esriStreet)) esriStreet.addTo(map);
+          }
+          setTimeout(() => map.invalidateSize(), 100);
+        }
+      }
+
+      document.querySelectorAll(".basemap-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchBasemap(btn.dataset.basemap));
+      });
+
+      // Google Maps API Modal
+      const modal = document.getElementById("gmaps-modal");
+      const inputKey = document.getElementById("input-gmaps-key");
+      const errorText = document.getElementById("gmaps-error-text");
+
+      function openModal() {
+        inputKey.value = state.googleApiKey;
+        errorText.classList.add("hidden");
+        modal.classList.remove("hidden");
+      }
+      function closeModal() {
+        modal.classList.add("hidden");
+      }
+
+      document.getElementById("btn-open-gmaps-modal").addEventListener("click", openModal);
+      document.getElementById("btn-enter-key-from-overlay").addEventListener("click", openModal);
+      document.getElementById("btn-close-gmaps-modal").addEventListener("click", closeModal);
+      document.getElementById("btn-cancel-gmaps-modal").addEventListener("click", closeModal);
+      document.getElementById("btn-back-to-esri").addEventListener("click", () => switchBasemap("street"));
+
+      document.getElementById("btn-save-gmaps-key").addEventListener("click", () => {
+        const key = inputKey.value.trim();
+        if (!key || key.length < 15) {
+          errorText.textContent = "Masukkan Google Maps API Key yang valid.";
+          errorText.classList.remove("hidden");
+          return;
+        }
+        state.googleApiKey = key;
+        safeSetStorage("gbk_gmaps_api_key", key);
+        closeModal();
+        switchBasemap("google");
+      });
+
+      document.getElementById("btn-clear-gmaps-key").addEventListener("click", () => {
+        state.googleApiKey = "";
+        safeRemoveStorage("gbk_gmaps_api_key");
+        inputKey.value = "";
+        closeModal();
+        switchBasemap("street");
+        showToast("Google Maps API Key dihapus.");
+      });
+
+      // Mobile Tab Switching
+      let activeMobileTab = "map";
+      function applyMobileTab(tab) {
+        activeMobileTab = tab;
+        const sidebar = document.getElementById("sidebar-panel");
+        const mapToolbar = document.getElementById("map-toolbar");
+        const mapCard = document.getElementById("map-card");
+        const pickupCard = document.getElementById("pickup-card");
+        const transitInfo = document.getElementById("transit-info-bar");
+
+        document.querySelectorAll(".mobile-tab-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.mobileTab === tab);
+        });
+
+        const isMobile = window.innerWidth < 1024;
+        if (!isMobile) {
+          sidebar.classList.remove("mobile-panel-hidden");
+          mapToolbar.classList.remove("mobile-panel-hidden");
+          mapCard.classList.remove("mobile-panel-hidden");
+          pickupCard.classList.remove("mobile-panel-hidden");
+          transitInfo.classList.remove("mobile-panel-hidden");
+          return;
+        }
+
+        if (tab === "map") {
+          sidebar.classList.add("mobile-panel-hidden");
+          mapToolbar.classList.remove("mobile-panel-hidden");
+          mapCard.classList.remove("mobile-panel-hidden");
+          pickupCard.classList.remove("mobile-panel-hidden");
+          transitInfo.classList.add("mobile-panel-hidden");
+          setTimeout(() => map.invalidateSize(), 120);
+        } else if (tab === "pickup") {
+          sidebar.classList.add("mobile-panel-hidden");
+          mapToolbar.classList.add("mobile-panel-hidden");
+          mapCard.classList.add("mobile-panel-hidden");
+          pickupCard.classList.remove("mobile-panel-hidden");
+          transitInfo.classList.remove("mobile-panel-hidden");
+        } else {
+          sidebar.classList.remove("mobile-panel-hidden");
+          mapToolbar.classList.add("mobile-panel-hidden");
+          mapCard.classList.add("mobile-panel-hidden");
+          pickupCard.classList.add("mobile-panel-hidden");
+          transitInfo.classList.add("mobile-panel-hidden");
+        }
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      document.querySelectorAll(".mobile-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => applyMobileTab(btn.dataset.mobileTab));
+      });
+      window.addEventListener("resize", () => applyMobileTab(activeMobileTab));
+
+      // Auto-show map when tapping pickup/transit/corridor items on mobile
+      document.getElementById("pickup-buttons").addEventListener("click", (e) => {
+        if (e.target.closest("button") && window.innerWidth < 1024) applyMobileTab("map");
+      });
+      document.getElementById("transit-buttons").addEventListener("click", (e) => {
+        if (e.target.closest("button") && window.innerWidth < 1024) applyMobileTab("map");
+      });
+      document.getElementById("corridor-list").addEventListener("click", (e) => {
+        if (e.target.closest("button") && window.innerWidth < 1024) applyMobileTab("map");
+      });
+      document.getElementById("btn-fit-route").addEventListener("click", () => {
+        if (window.innerWidth < 1024) applyMobileTab("map");
+      });
+
+      // Boot
+      populateDestinationSelect();
+      renderLandmarks();
+      renderTraffic();
+      updateUserLocation(state.userLoc.lat, state.userLoc.lng, state.userLoc.label, state.userLoc.source);
+      switchBasemap("street");
+      applyMobileTab("map");
+      if (window.lucide) lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
